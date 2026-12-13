@@ -383,27 +383,6 @@
         }
 
         /* Result Screen */
-        .sync-badge {
-            display: inline-block;
-            font-size: 0.78rem;
-            font-weight: 700;
-            padding: 4px 12px;
-            border-radius: 12px;
-            margin-bottom: 16px;
-            background: var(--primary-soft);
-            color: var(--primary-dark);
-        }
-
-        .sync-badge.saved {
-            background: var(--accent-soft);
-            color: #2F6B2E;
-        }
-
-        .sync-badge.error {
-            background: var(--danger-soft);
-            color: #A8432A;
-        }
-
         .result-summary-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -551,13 +530,13 @@
         <!-- Cat Accessory -->
         <div class="cat-accessory">
             <svg class="cat-svg" id="catSvg" viewBox="0 0 120 95" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M26 44L20 14C19.5 11 23 9 25.5 11L46 27" fill="#D98A5F"/>
-                <path d="M27 39L23 19L40 30" fill="#FADCD9"/>
-                <path d="M94 44L100 14C100.5 11 97 9 94.5 11L74 27" fill="#D98A5F"/>
-                <path d="M93 39L97 19L80 30" fill="#FADCD9"/>
-                <rect x="20" y="24" width="80" height="60" rx="30" fill="#E69D73"/>
-                <ellipse cx="36" cy="59" rx="6" ry="3.5" fill="#F8B4B4" opacity="0.75"/>
-                <ellipse cx="84" cy="59" rx="6" ry="3.5" fill="#F8B4B4" opacity="0.75"/>
+                <path d="M26 44L20 14C19.5 11 23 9 25.5 11L46 27" fill="#7C8594"/>
+                <path d="M27 39L23 19L40 30" fill="#F3C6C6"/>
+                <path d="M94 44L100 14C100.5 11 97 9 94.5 11L74 27" fill="#7C8594"/>
+                <path d="M93 39L97 19L80 30" fill="#F3C6C6"/>
+                <rect x="20" y="24" width="80" height="60" rx="30" fill="#8D96A5"/>
+                <ellipse cx="36" cy="59" rx="6" ry="3.5" fill="#F3C6C6" opacity="0.75"/>
+                <ellipse cx="84" cy="59" rx="6" ry="3.5" fill="#F3C6C6" opacity="0.75"/>
                 <g id="catEyesNormal">
                     <circle cx="43" cy="50" r="4.5" fill="#2D3748"/>
                     <circle cx="41.5" cy="48.5" r="1.5" fill="#FFFFFF"/>
@@ -605,7 +584,7 @@
 
             <div class="question-stage" id="questionStage">
                 <div class="question-box">
-                    <div class="question-text" id="questionText">2 × (- 3) + 4 = ...</div>
+                    <div class="question-text" id="questionText">1 + (- 1) - (- 1) - 1 = ...</div>
                 </div>
 
                 <div class="options-grid" id="optionsGrid"></div>
@@ -614,8 +593,7 @@
 
         <!-- VIEW 3: FINAL RESULT SCREEN -->
         <div id="resultScreen" class="hidden">
-            <h2 class="start-title" style="margin-bottom: 10px;">Selesai</h2>
-            <div class="sync-badge" id="syncBadge">Menyimpan ke Google Sheets...</div>
+            <h2 class="start-title" style="margin-bottom: 18px;">Selesai</h2>
 
             <div class="result-summary-grid">
                 <div class="summary-box highlight">
@@ -678,7 +656,6 @@
     const questionText = document.getElementById('questionText');
     const optionsGrid = document.getElementById('optionsGrid');
 
-    const syncBadge = document.getElementById('syncBadge');
     const finalScoreText = document.getElementById('finalScoreText');
     const finalTotalTimeText = document.getElementById('finalTotalTimeText');
     const finalAvgTimeText = document.getElementById('finalAvgTimeText');
@@ -779,18 +756,6 @@
         });
     }
 
-    function evaluateMulAdd(terms, operators) {
-        let reducedTerms = [terms[0]];
-        for (let i = 0; i < operators.length; i++) {
-            if (operators[i] === '×') {
-                reducedTerms[reducedTerms.length - 1] *= terms[i + 1];
-            } else {
-                reducedTerms.push(terms[i + 1]);
-            }
-        }
-        return reducedTerms.reduce((sum, val) => sum + val, 0);
-    }
-
     function loadNextQuestion() {
         isTransitioning = false;
         updateProgressDots();
@@ -801,57 +766,64 @@
         void questionStage.offsetWidth;
         questionStage.classList.add('fade-in');
 
-        let numTerms = 3;
-        let minVal = -4;
-        let maxVal = 4;
+        let numTerms = 4;
+        let minVal = -5;
+        let maxVal = 5;
 
         if (selectedLevel === 'easy') {
-            numTerms = 3;
-            minVal = -4;
-            maxVal = 4;
+            numTerms = 4;
+            minVal = -5;
+            maxVal = 5;
         } else if (selectedLevel === 'medium') {
             numTerms = 4;
-            minVal = -7;
-            maxVal = 7;
+            minVal = -10;
+            maxVal = 10;
         } else {
-            numTerms = 4;
-            minVal = -12;
-            maxVal = 12;
+            numTerms = 5;
+            minVal = -20;
+            maxVal = 20;
         }
 
         let terms = [];
         let operators = [];
 
-        for (let i = 0; i < numTerms; i++) {
-            let n = 0;
-            while (n === 0 || n === 1 || n === -1) {
-                n = randInt(minVal, maxVal);
-            }
-            if (i > 0 && Math.random() < 0.6 && n > 0) {
-                n = -n;
-            }
-            terms.push(n);
-            if (i < numTerms - 1) {
-                operators.push(Math.random() < 0.55 ? '×' : '+');
+        if (currentIndex === 0 && selectedLevel === 'easy') {
+            terms = [1, -1, -1, 1];
+            operators = ['+', '-', '-'];
+        } else {
+            for (let i = 0; i < numTerms; i++) {
+                let n = 0;
+                while (n === 0) {
+                    n = randInt(minVal, maxVal);
+                }
+                if (i > 0 && Math.random() < 0.65 && n > 0) {
+                    n = -n;
+                }
+                terms.push(n);
+                if (i < numTerms - 1) {
+                    operators.push(Math.random() < 0.5 ? '+' : '-');
+                }
             }
         }
 
-        if (!operators.includes('×')) {
-            operators[0] = '×';
-        }
-        if (!operators.includes('+')) {
-            operators[operators.length - 1] = '+';
-        }
-
+        let result = terms[0];
         let eqParts = [terms[0] < 0 ? `(- ${Math.abs(terms[0])})` : `${terms[0]}`];
+
         for (let i = 0; i < operators.length; i++) {
             const op = operators[i];
             const val = terms[i + 1];
+
+            if (op === '+') {
+                result += val;
+            } else {
+                result -= val;
+            }
+
             const formattedVal = val < 0 ? `(- ${Math.abs(val)})` : `${val}`;
             eqParts.push(`${op} ${formattedVal}`);
         }
 
-        currentAnswer = evaluateMulAdd(terms, operators);
+        currentAnswer = result;
         currentEquationStr = eqParts.join(' ');
         questionText.textContent = `${currentEquationStr} = ...`;
 
@@ -865,10 +837,10 @@
             -correct,
             correct + 2,
             correct - 2,
-            correct + 4,
-            correct - 4,
             correct + 1,
-            correct - 1
+            correct - 1,
+            correct + 4,
+            correct - 4
         ];
 
         for (let trap of traps) {
@@ -941,15 +913,7 @@
     }
 
     async function sendResultsToGoogleSheets(payload) {
-        if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("PASTE_URL_WEB_APP")) {
-            syncBadge.textContent = "URL Google Sheets belum dipasang";
-            syncBadge.className = "sync-badge error";
-            return;
-        }
-
-        syncBadge.textContent = "Menyimpan ke Google Sheets...";
-        syncBadge.className = "sync-badge";
-
+        if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("PASTE_URL_WEB_APP")) return;
         try {
             await fetch(GOOGLE_SCRIPT_URL, {
                 method: "POST",
@@ -959,13 +923,7 @@
                 },
                 body: JSON.stringify(payload)
             });
-
-            syncBadge.textContent = "Tersimpan di Google Sheets";
-            syncBadge.className = "sync-badge saved";
-        } catch (err) {
-            syncBadge.textContent = "Gagal menyimpan ke Google Sheets";
-            syncBadge.className = "sync-badge error";
-        }
+        } catch (err) {}
     }
 
     function finishQuiz() {
@@ -1015,7 +973,7 @@
             .join(" | ");
 
         sendResultsToGoogleSheets({
-            tab: "Kali_Tambah",
+            tab: "Tambah_Kurang",
             level: selectedLevelLabel,
             benar: `${correctTotal}/${TOTAL_QUESTIONS}`,
             total_detik: totalDuration,
