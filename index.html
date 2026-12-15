@@ -584,7 +584,7 @@
 
             <div class="question-stage" id="questionStage">
                 <div class="question-box">
-                    <div class="question-text" id="questionText">-1 × -1 × -1 × -1 × -1 = ...</div>
+                    <div class="question-text" id="questionText">-2 × (- 3) + (- 1) × 2 = ...</div>
                 </div>
 
                 <div class="options-grid" id="optionsGrid"></div>
@@ -824,7 +824,6 @@
         let modOps = [...ops];
         for (let i = 0; i < modOps.length; i++) {
             if (modOps[i] === '-' && modTerms[i + 1] < 0) {
-                // - (-1) salah dibaca menjadi - 1 (yaitu + (-1))
                 modOps[i] = '+';
             }
         }
@@ -845,32 +844,7 @@
         let operators = [];
 
         if (selectedLevel === 'easy') {
-            const isChainMultiply = Math.random() < 0.45;
-            const numTerms = isChainMultiply ? 5 : 4;
-            const pool = [-1, 1, -2, 2];
-
-            if (currentIndex === 0) {
-                terms = [-1, -1, -1, -1, -1];
-                operators = ['×', '×', '×', '×'];
-            } else if (currentIndex === 1) {
-                terms = [-1, -1, -1, -1];
-                operators = ['-', '×', '+'];
-            } else if (isChainMultiply) {
-                for (let i = 0; i < numTerms; i++) {
-                    terms.push(Math.random() < 0.75 ? -1 : (Math.random() < 0.5 ? 1 : -2));
-                    if (i < numTerms - 1) operators.push('×');
-                }
-            } else {
-                for (let i = 0; i < numTerms; i++) {
-                    terms.push(pool[randInt(0, pool.length - 1)]);
-                    if (i < numTerms - 1) {
-                        const r = Math.random();
-                        operators.push(r < 0.45 ? '×' : (r < 0.72 ? '+' : '-'));
-                    }
-                }
-                if (!operators.includes('×')) operators[1] = '×';
-            }
-        } else if (selectedLevel === 'medium') {
+            // Level Santai: 4 suku, -3 s.d. 3
             const numTerms = 4;
             const pool = [-3, -2, -1, 1, 2, 3];
             for (let i = 0; i < numTerms; i++) {
@@ -883,48 +857,46 @@
                 }
             }
             if (!operators.includes('×')) operators[0] = '×';
+        } else if (selectedLevel === 'medium') {
+            // Level Sedang: 5 suku, -9 s.d. 9
+            const numTerms = 5;
+            const pool = [-9, -8, -7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+            for (let i = 0; i < numTerms; i++) {
+                let n = pool[randInt(0, pool.length - 1)];
+                if (Math.random() < 0.7 && n > 0) n = -n;
+                terms.push(n);
+                if (i < numTerms - 1) {
+                    const r = Math.random();
+                    operators.push(r < 0.55 ? '×' : (r < 0.78 ? '-' : '+'));
+                }
+            }
+            if (!operators.includes('×')) operators[1] = '×';
         } else {
-            // Level Tantangan: perkalian puluhan, ratusan, ribuan (dengan tanda positif/negatif & campuran + / -)
-            const helperMagnitude = (type) => {
-                if (type === 'puluhan') return randInt(11, 99);
-                if (type === 'ratusan') return randInt(100, 999);
-                return randInt(1000, 9999); // ribuan
+            // Level Tantangan: struktur 5 suku seperti Level Sedang tapi versi bilangan puluhan, ratusan, ribuan
+            const numTerms = 5;
+            const randomScaleNumber = () => {
+                const scale = randInt(1, 3);
+                if (scale === 1) return randInt(11, 99);       // puluhan
+                if (scale === 2) return randInt(100, 999);     // ratusan
+                return randInt(1000, 9999);                    // ribuan
             };
-            const applySign = (mag, negProb = 0.65) => (Math.random() < negProb ? -mag : mag);
 
-            const pattern = randInt(1, 4);
-            if (pattern === 1) {
-                // Puluhan × Puluhan (± Puluhan)
-                terms = [
-                    applySign(helperMagnitude('puluhan')),
-                    applySign(helperMagnitude('puluhan')),
-                    applySign(helperMagnitude('puluhan'), 0.5)
-                ];
-                operators = ['×', Math.random() < 0.5 ? '+' : '-'];
-            } else if (pattern === 2) {
-                // Ratusan × Puluhan (± Ratusan)
-                terms = [
-                    applySign(helperMagnitude('ratusan')),
-                    applySign(helperMagnitude('puluhan')),
-                    applySign(helperMagnitude('ratusan'), 0.5)
-                ];
-                operators = ['×', Math.random() < 0.5 ? '+' : '-'];
-            } else if (pattern === 3) {
-                // Ribuan × Puluhan (± Ratusan)
-                terms = [
-                    applySign(helperMagnitude('ribuan')),
-                    applySign(helperMagnitude('puluhan')),
-                    applySign(helperMagnitude('ratusan'), 0.5)
-                ];
-                operators = ['×', Math.random() < 0.5 ? '+' : '-'];
-            } else {
-                // Ratusan × Ratusan (± Ribuan)
-                terms = [
-                    applySign(helperMagnitude('ratusan')),
-                    applySign(helperMagnitude('ratusan')),
-                    applySign(helperMagnitude('ribuan'), 0.5)
-                ];
-                operators = ['×', Math.random() < 0.5 ? '+' : '-'];
+            for (let i = 0; i < numTerms; i++) {
+                let n = randomScaleNumber();
+                if (Math.random() < 0.7) n = -n;
+                terms.push(n);
+                if (i < numTerms - 1) {
+                    const r = Math.random();
+                    operators.push(r < 0.55 ? '×' : (r < 0.78 ? '-' : '+'));
+                }
+            }
+            if (!operators.includes('×')) operators[1] = '×';
+
+            // Batasi maksimal 2 operasi perkalian berurutan agar tidak melebihi batas aman integer JS
+            for (let i = 0; i < operators.length - 1; i++) {
+                if (operators[i] === '×' && operators[i + 1] === '×') {
+                    operators[i + 1] = Math.random() < 0.5 ? '-' : '+';
+                }
             }
         }
 
@@ -998,21 +970,6 @@
         }
 
         // 2. Fallback: HANYA jika variasi salah urutan/tanda unik belum cukup 4 opsi
-        // (misalnya pada soal seperti -1 × -1 × -1 × -1 × -1 yang hasilnya hanya berkutat di -1 atau 1)
-        // Jebakan tambahan untuk bilangan besar: selisih puluhan/ratusan (salah simpan/pinjam digit)
-        if (Math.abs(correct) >= 100) {
-            const digitTraps = [
-                correct + 10, correct - 10,
-                correct + 100, correct - 100,
-                -(correct + 10), -(correct - 10)
-            ];
-            for (const dt of digitTraps) {
-                if (optionsSet.size < 4 && dt !== correct) {
-                    optionsSet.add(dt);
-                }
-            }
-        }
-
         const smallFallbackOffsets = [0, 2, -2, 3, -3, 4, -4];
         for (const off of smallFallbackOffsets) {
             if (optionsSet.size < 4 && off !== correct) {
