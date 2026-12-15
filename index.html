@@ -281,7 +281,7 @@
 
         .question-text {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 1.65rem;
+            font-size: 1.55rem;
             font-weight: 700;
             color: var(--text-main);
             letter-spacing: 0.5px;
@@ -499,7 +499,7 @@
 
         @media (max-width: 480px) {
             .question-text {
-                font-size: 1.35rem;
+                font-size: 1.3rem;
             }
             .options-grid {
                 grid-template-columns: 1fr;
@@ -584,7 +584,7 @@
 
             <div class="question-stage" id="questionStage">
                 <div class="question-box">
-                    <div class="question-text" id="questionText">2 × (- 3) + 4 = ...</div>
+                    <div class="question-text" id="questionText">-1 × -1 × -1 × -1 × -1 = ...</div>
                 </div>
 
                 <div class="options-grid" id="optionsGrid"></div>
@@ -628,6 +628,8 @@
     let currentIndex = 0;
     let currentAnswer = 0;
     let currentEquationStr = '';
+    let currentTerms = [];
+    let currentOperators = [];
     let sessionResults = [];
     let isQuizActive = false;
     let isTransitioning = false;
@@ -756,6 +758,79 @@
         });
     }
 
+    function formatOperand(val, prevOp) {
+        if (val >= 0) return `${val}`;
+        if (prevOp === '+' || prevOp === '-') {
+            return `(- ${Math.abs(val)})`;
+        }
+        return `${val}`;
+    }
+
+    // Evaluasi dengan aturan prioritas perkalian (benar)
+    function evaluatePrecedence(terms, ops) {
+        let reducedTerms = [terms[0]];
+        let reducedOps = [];
+        for (let i = 0; i < ops.length; i++) {
+            if (ops[i] === '×') {
+                reducedTerms[reducedTerms.length - 1] *= terms[i + 1];
+            } else {
+                reducedOps.push(ops[i]);
+                reducedTerms.push(terms[i + 1]);
+            }
+        }
+        let res = reducedTerms[0];
+        for (let i = 0; i < reducedOps.length; i++) {
+            if (reducedOps[i] === '+') res += reducedTerms[i + 1];
+            else res -= reducedTerms[i + 1];
+        }
+        return res;
+    }
+
+    // Evaluasi salah urutan: murni dari kiri ke kanan tanpa prioritas perkalian
+    function evaluateLeftToRight(terms, ops) {
+        let res = terms[0];
+        for (let i = 0; i < ops.length; i++) {
+            if (ops[i] === '×') res *= terms[i + 1];
+            else if (ops[i] === '+') res += terms[i + 1];
+            else res -= terms[i + 1];
+        }
+        return res;
+    }
+
+    // Evaluasi salah urutan: tambah/kurang didahulukan baru dikali
+    function evaluateAddSubFirst(terms, ops) {
+        let reducedTerms = [terms[0]];
+        let reducedOps = [];
+        for (let i = 0; i < ops.length; i++) {
+            if (ops[i] === '+') {
+                reducedTerms[reducedTerms.length - 1] += terms[i + 1];
+            } else if (ops[i] === '-') {
+                reducedTerms[reducedTerms.length - 1] -= terms[i + 1];
+            } else {
+                reducedOps.push(ops[i]);
+                reducedTerms.push(terms[i + 1]);
+            }
+        }
+        let res = reducedTerms[0];
+        for (let i = 0; i < reducedOps.length; i++) {
+            res *= reducedTerms[i + 1];
+        }
+        return res;
+    }
+
+    // Evaluasi salah tanda: minus bertemu minus dianggap tetap minus (- (-a) => - a)
+    function evaluateMinusMinusBug(terms, ops) {
+        let modTerms = [...terms];
+        let modOps = [...ops];
+        for (let i = 0; i < modOps.length; i++) {
+            if (modOps[i] === '-' && modTerms[i + 1] < 0) {
+                // - (-1) salah dibaca menjadi - 1 (yaitu + (-1))
+                modOps[i] = '+';
+            }
+        }
+        return evaluatePrecedence(modTerms, modOps);
+    }
+
     function loadNextQuestion() {
         isTransitioning = false;
         updateProgressDots();
@@ -766,93 +841,189 @@
         void questionStage.offsetWidth;
         questionStage.classList.add('fade-in');
 
-        let numTerms = 3;
-        let minVal = -4;
-        let maxVal = 4;
-
-        if (selectedLevel === 'easy') {
-            numTerms = 3;
-            minVal = -4;
-            maxVal = 4;
-        } else if (selectedLevel === 'medium') {
-            numTerms = 4;
-            minVal = -7;
-            maxVal = 7;
-        } else {
-            numTerms = 4;
-            minVal = -12;
-            maxVal = 12;
-        }
-
         let terms = [];
         let operators = [];
 
-        for (let i = 0; i < numTerms; i++) {
-            let n = 0;
-            while (n === 0 || n === 1 || n === -1) {
-                n = randInt(minVal, maxVal);
+        if (selectedLevel === 'easy') {
+            const isChainMultiply = Math.random() < 0.45;
+            const numTerms = isChainMultiply ? 5 : 4;
+            const pool = [-1, 1, -2, 2];
+
+            if (currentIndex === 0) {
+                terms = [-1, -1, -1, -1, -1];
+                operators = ['×', '×', '×', '×'];
+            } else if (currentIndex === 1) {
+                terms = [-1, -1, -1, -1];
+                operators = ['-', '×', '+'];
+            } else if (isChainMultiply) {
+                for (let i = 0; i < numTerms; i++) {
+                    terms.push(Math.random() < 0.75 ? -1 : (Math.random() < 0.5 ? 1 : -2));
+                    if (i < numTerms - 1) operators.push('×');
+                }
+            } else {
+                for (let i = 0; i < numTerms; i++) {
+                    terms.push(pool[randInt(0, pool.length - 1)]);
+                    if (i < numTerms - 1) {
+                        const r = Math.random();
+                        operators.push(r < 0.45 ? '×' : (r < 0.72 ? '+' : '-'));
+                    }
+                }
+                if (!operators.includes('×')) operators[1] = '×';
             }
-            if (i > 0 && Math.random() < 0.6 && n > 0) {
-                n = -n;
+        } else if (selectedLevel === 'medium') {
+            const numTerms = 4;
+            const pool = [-3, -2, -1, 1, 2, 3];
+            for (let i = 0; i < numTerms; i++) {
+                let n = pool[randInt(0, pool.length - 1)];
+                if (Math.random() < 0.65 && n > 0) n = -n;
+                terms.push(n);
+                if (i < numTerms - 1) {
+                    const r = Math.random();
+                    operators.push(r < 0.5 ? '×' : (r < 0.75 ? '+' : '-'));
+                }
             }
-            terms.push(n);
-            if (i < numTerms - 1) {
-                operators.push(Math.random() < 0.55 ? '×' : '+');
+            if (!operators.includes('×')) operators[0] = '×';
+        } else {
+            // Level Tantangan: perkalian puluhan, ratusan, ribuan (dengan tanda positif/negatif & campuran + / -)
+            const helperMagnitude = (type) => {
+                if (type === 'puluhan') return randInt(11, 99);
+                if (type === 'ratusan') return randInt(100, 999);
+                return randInt(1000, 9999); // ribuan
+            };
+            const applySign = (mag, negProb = 0.65) => (Math.random() < negProb ? -mag : mag);
+
+            const pattern = randInt(1, 4);
+            if (pattern === 1) {
+                // Puluhan × Puluhan (± Puluhan)
+                terms = [
+                    applySign(helperMagnitude('puluhan')),
+                    applySign(helperMagnitude('puluhan')),
+                    applySign(helperMagnitude('puluhan'), 0.5)
+                ];
+                operators = ['×', Math.random() < 0.5 ? '+' : '-'];
+            } else if (pattern === 2) {
+                // Ratusan × Puluhan (± Ratusan)
+                terms = [
+                    applySign(helperMagnitude('ratusan')),
+                    applySign(helperMagnitude('puluhan')),
+                    applySign(helperMagnitude('ratusan'), 0.5)
+                ];
+                operators = ['×', Math.random() < 0.5 ? '+' : '-'];
+            } else if (pattern === 3) {
+                // Ribuan × Puluhan (± Ratusan)
+                terms = [
+                    applySign(helperMagnitude('ribuan')),
+                    applySign(helperMagnitude('puluhan')),
+                    applySign(helperMagnitude('ratusan'), 0.5)
+                ];
+                operators = ['×', Math.random() < 0.5 ? '+' : '-'];
+            } else {
+                // Ratusan × Ratusan (± Ribuan)
+                terms = [
+                    applySign(helperMagnitude('ratusan')),
+                    applySign(helperMagnitude('ratusan')),
+                    applySign(helperMagnitude('ribuan'), 0.5)
+                ];
+                operators = ['×', Math.random() < 0.5 ? '+' : '-'];
             }
         }
 
-        if (!operators.includes('×')) {
-            operators[0] = '×';
-        }
-        if (!operators.includes('+')) {
-            operators[operators.length - 1] = '+';
-        }
+        currentTerms = terms;
+        currentOperators = operators;
 
-        let eqParts = [terms[0] < 0 ? `(- ${Math.abs(terms[0])})` : `${terms[0]}`];
+        let eqParts = [formatOperand(terms[0], null)];
         for (let i = 0; i < operators.length; i++) {
             const op = operators[i];
             const val = terms[i + 1];
-            const formattedVal = val < 0 ? `(- ${Math.abs(val)})` : `${val}`;
-            eqParts.push(`${op} ${formattedVal}`);
+            eqParts.push(`${op} ${formatOperand(val, op)}`);
         }
 
-        let reducedTerms = [terms[0]];
-        for (let i = 0; i < operators.length; i++) {
-            if (operators[i] === '×') {
-                reducedTerms[reducedTerms.length - 1] *= terms[i + 1];
-            } else {
-                reducedTerms.push(terms[i + 1]);
-            }
-        }
-        currentAnswer = reducedTerms.reduce((sum, val) => sum + val, 0);
+        currentAnswer = evaluatePrecedence(terms, operators);
         currentEquationStr = eqParts.join(' ');
         questionText.textContent = `${currentEquationStr} = ...`;
 
-        renderOptions(currentAnswer);
+        renderOptions(currentAnswer, terms, operators);
         startStopwatch();
     }
 
-    function renderOptions(correct) {
+    function renderOptions(correct, terms, ops) {
         const optionsSet = new Set([correct]);
-        const traps = [
-            -correct,
-            correct + 2,
-            correct - 2,
-            correct + 1,
-            correct - 1,
-            correct + 4,
-            correct - 4
-        ];
 
-        for (let trap of traps) {
-            if (optionsSet.size < 4 && trap !== correct) {
-                optionsSet.add(trap);
+        // 1. Kumpulkan semua kemungkinan hasil dari SALAH URUTAN atau SALAH TANDA
+        const realisticMistakes = [];
+
+        // Salah urutan 1: hitung lurus dari kiri ke kanan tanpa mendahulukan perkalian
+        realisticMistakes.push(evaluateLeftToRight(terms, ops));
+
+        // Salah urutan 2: kerjakan tambah/kurang dulu baru dikalikan
+        realisticMistakes.push(evaluateAddSubFirst(terms, ops));
+
+        // Salah tanda 1: tanda akhir kebalik (negatif jadi positif atau sebaliknya)
+        realisticMistakes.push(-correct);
+
+        // Salah tanda 2: tanda "-" sebelum tanda kurung negatif "- (-x)" tidak berubah jadi "+"
+        realisticMistakes.push(evaluateMinusMinusBug(terms, ops));
+
+        // Salah tanda 3: mengabaikan tanda negatif pada suku pertama
+        const flippedFirst = [-terms[0], ...terms.slice(1)];
+        realisticMistakes.push(evaluatePrecedence(flippedFirst, ops));
+        realisticMistakes.push(evaluateLeftToRight(flippedFirst, ops));
+
+        // Salah tanda 4: keliru satu tanda negatif di salah satu suku perkalian/penjumlahan
+        for (let i = 1; i < terms.length; i++) {
+            const flippedTermI = [...terms];
+            flippedTermI[i] = -flippedTermI[i];
+            realisticMistakes.push(evaluatePrecedence(flippedTermI, ops));
+            realisticMistakes.push(evaluateLeftToRight(flippedTermI, ops));
+        }
+
+        // Salah tanda 5: operator '-' dibaca '+' atau sebaliknya (salah baca simbol)
+        for (let i = 0; i < ops.length; i++) {
+            if (ops[i] === '-' || ops[i] === '+') {
+                const flippedOp = [...ops];
+                flippedOp[i] = ops[i] === '-' ? '+' : '-';
+                realisticMistakes.push(evaluatePrecedence(terms, flippedOp));
+            }
+        }
+
+        // Salah tanda 6: semua dianggap penjumlahan/pengurangan (lupa tanda kali)
+        const noMultiplyOps = ops.map(o => o === '×' ? '+' : o);
+        realisticMistakes.push(evaluateLeftToRight(terms, noMultiplyOps));
+
+        // Masukkan hasil kesalahan realistis yang unik ke dalam opsi jawaban
+        for (const val of realisticMistakes) {
+            if (optionsSet.size < 4 && val !== correct && Number.isFinite(val)) {
+                optionsSet.add(val);
+            }
+        }
+
+        // 2. Fallback: HANYA jika variasi salah urutan/tanda unik belum cukup 4 opsi
+        // (misalnya pada soal seperti -1 × -1 × -1 × -1 × -1 yang hasilnya hanya berkutat di -1 atau 1)
+        // Jebakan tambahan untuk bilangan besar: selisih puluhan/ratusan (salah simpan/pinjam digit)
+        if (Math.abs(correct) >= 100) {
+            const digitTraps = [
+                correct + 10, correct - 10,
+                correct + 100, correct - 100,
+                -(correct + 10), -(correct - 10)
+            ];
+            for (const dt of digitTraps) {
+                if (optionsSet.size < 4 && dt !== correct) {
+                    optionsSet.add(dt);
+                }
+            }
+        }
+
+        const smallFallbackOffsets = [0, 2, -2, 3, -3, 4, -4];
+        for (const off of smallFallbackOffsets) {
+            if (optionsSet.size < 4 && off !== correct) {
+                optionsSet.add(off);
             }
         }
 
         while (optionsSet.size < 4) {
-            const offset = randInt(-8, 8);
-            if (offset !== 0) {
+            const step = Math.abs(correct) >= 100 ? 10 : 1;
+            const offset = randInt(-4, 4) * step;
+            if (offset !== 0 && !optionsSet.has(correct + offset)) {
                 optionsSet.add(correct + offset);
             }
         }
